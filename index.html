@@ -106,7 +106,7 @@ footer{color:var(--muted);font-size:12px;margin-top:20px}
 <section class="panel">
   <h2>使い方と制限</h2>
   <p>① 議題を入力して、最初のAIを選ぶ。 ② コピーされた指示文をAIの画面に貼り付ける。 ③ AIの回答をこのページへ貼り付けて「回答を記録して次のAIへ」。 ④ 以降は交互に対談します。</p>
-  <p class="note">このページはChatGPTやQwenの画面を直接操作しません。ブラウザの別サイト同士を安全上の制限で読み取れないため、回答の貼り付けだけは手動です。会話内容はこのブラウザのlocalStorageに保存され、サーバーには送信されません。</p>
+  <p class="note">このページはChatGPTやQwenの画面を直接操作・送信しません。ブラウザの別サイト同士を安全上の制限で読み取れないため、指示文の貼り付けと送信、回答の貼り付けは手動です。開始ボタンを押すと指示文のコピーを先に試みてからAIのページを開きます。会話内容はこのブラウザのlocalStorageに保存され、サーバーには送信されません。</p>
 </section>
 <footer>AI Debate Console · 静的ページ · 外部ライブラリなし</footer>
 </main>
@@ -166,14 +166,34 @@ footer{color:var(--muted);font-size:12px;margin-top:20px}
       "以上を踏まえて、今回の発言を書いてください。"
     ].join("\n\n");
   }
+  function selectPromptFallback(message){
+    $("prompt").focus();
+    $("prompt").select();
+    setStatus(message + " 指示文を選択したので、Ctrl+Cでコピーしてください。");
+  }
   async function copyText(text){
     try {
       await navigator.clipboard.writeText(text);
-      setStatus("指示文をコピーしました。AIの入力欄に貼り付けてください。");
+      setStatus("指示文をコピーしました。AIの入力欄でCtrl+Vを押し、送信してください。");
     } catch(e) {
-      $("prompt").focus(); $("prompt").select();
-      setStatus("自動コピーできませんでした。指示文を選択したので、Ctrl+C / コピーで取得してください。");
+      selectPromptFallback("自動コピーに失敗しました。");
     }
+  }
+  function copyAndOpen(target){
+    let copied;
+    try {
+      // Clipboard access must be requested directly from the user's click,
+      // before opening another tab can consume the transient user activation.
+      copied = navigator.clipboard.writeText(state.prompt);
+    } catch(e) {
+      copied = Promise.reject(e);
+    }
+    window.open(URLS[target], "_blank", "noopener,noreferrer");
+    Promise.resolve(copied).then(() => {
+      setStatus(LABELS[target] + "を開きました。指示文はコピー済みです。入力欄にCtrl+Vで貼り付けて、送信ボタンを押してください。");
+    }).catch(() => {
+      selectPromptFallback(LABELS[target] + "を開きましたが、自動コピーに失敗しました。");
+    });
   }
   function start(target){
     const topic = $("topic").value.trim();
@@ -184,8 +204,7 @@ footer{color:var(--muted);font-size:12px;margin-top:20px}
     $("reply").value = "";
     $("prompt").value = state.prompt;
     save(); render();
-    window.open(URLS[target], "_blank", "noopener,noreferrer");
-    copyText(state.prompt);
+    copyAndOpen(target);
   }
   function recordAndNext(){
     if(!state.current){setStatus("先に最初のAIを選んでください。");return;}
@@ -197,8 +216,7 @@ footer{color:var(--muted);font-size:12px;margin-top:20px}
     $("reply").value = "";
     $("prompt").value = state.prompt;
     save(); render();
-    window.open(URLS[state.current], "_blank", "noopener,noreferrer");
-    copyText(state.prompt);
+    copyAndOpen(state.current);
   }
   function render(){
     $("currentTarget").textContent = state.current
