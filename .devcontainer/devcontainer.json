@@ -1,0 +1,11 @@
+{
+  "name": "AI Debate (Qwen + ChatGPT)",
+  "build": { "dockerfile": "Dockerfile" },
+  "forwardPorts": [5000, 6080],
+  "portsAttributes": {
+    "5000": { "label": "AI Debate app", "onAutoForward": "openBrowser" },
+    "6080": { "label": "Browser desktop (noVNC)", "onAutoForward": "notify" }
+  },
+  "postCreateCommand": "python -m pip install --user -r requirements.txt && python -m playwright install chromium",
+  "remoteUser": "vscode"
+}
