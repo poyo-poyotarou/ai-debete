@@ -69,6 +69,7 @@ footer{color:var(--muted);font-size:12px;margin-top:20px}
   <textarea id="reply" placeholder="ChatGPTまたはQwenの回答を貼り付けます。"></textarea>
   <div class="row">
     <button class="good" id="recordNext" disabled>回答を記録して次のAIへ</button>
+    <button class="secondary" id="recordOnly" disabled>回答を記録するだけ</button>
     <button class="secondary" id="copyPrompt" disabled>現在の指示文をコピー</button>
     <button class="secondary" id="openCurrent" disabled>現在のAIを開く</button>
   </div>
@@ -206,6 +207,15 @@ footer{color:var(--muted);font-size:12px;margin-top:20px}
     save(); render();
     copyAndOpen(target);
   }
+  function recordOnly(){
+    if(!state.current){setStatus("先に最初のAIを選んでください。");return;}
+    const text = $("reply").value.trim();
+    if(!text){setStatus("AIの回答を貼り付けてください。");$("reply").focus();return;}
+    state.turns.push({speaker:state.current,text,createdAt:new Date().toISOString()});
+    $("reply").value = "";
+    save(); render();
+    setStatus(LABELS[state.current] + "の回答を記録しました。次のAIには切り替えていません。");
+  }
   function recordAndNext(){
     if(!state.current){setStatus("先に最初のAIを選んでください。");return;}
     const text = $("reply").value.trim();
@@ -224,6 +234,7 @@ footer{color:var(--muted);font-size:12px;margin-top:20px}
       : "議題を入力して、最初のAIを選んでください。";
     $("prompt").value = state.prompt;
     $("recordNext").disabled = !state.current;
+    $("recordOnly").disabled = !state.current;
     $("copyPrompt").disabled = !state.prompt;
     $("openCurrent").disabled = !state.current;
     $("turnCount").textContent = state.turns.length+" 発言";
@@ -245,6 +256,7 @@ footer{color:var(--muted);font-size:12px;margin-top:20px}
   $("startChatGPT").addEventListener("click",()=>start("chatgpt"));
   $("startQwen").addEventListener("click",()=>start("qwen"));
   $("recordNext").addEventListener("click",recordAndNext);
+  $("recordOnly").addEventListener("click",recordOnly);
   $("copyPrompt").addEventListener("click",()=>copyText(state.prompt));
   $("openCurrent").addEventListener("click",()=>{if(state.current)window.open(URLS[state.current],"_blank","noopener,noreferrer");});
   $("copyTranscript").addEventListener("click",()=>copyText(transcriptText()));
