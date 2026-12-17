@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>AI Debate Console</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141d30;--panel2:#0e1728;--line:#2a3852;--text:#eef3ff;--muted:#a9b7ce;--accent:#85a5ff;--accent2:#55d6be;--danger:#ff8585}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1000px 600px at 10% -20%,#22345d 0%,transparent 60%),var(--bg);color:var(--text);font:15px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:0 auto;padding:30px 18px 64px}
+header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:clamp(25px,4vw,36px);line-height:1.2;margin:0}
+h2{font-size:19px;margin:0 0 12px}
+p{margin:8px 0}
+small,.muted{color:var(--muted)}
+.pill{border:1px solid #395078;color:#c7d7ff;border-radius:999px;padding:5px 11px;font-size:12px}
+.panel{background:linear-gradient(160deg,rgba(26,39,64,.96),rgba(17,26,44,.96));border:1px solid var(--line);border-radius:16px;padding:19px;margin:15px 0;box-shadow:0 12px 35px #0002}
+label{display:block;font-weight:650;margin:12px 0 6px}
+input,textarea,select{width:100%;background:var(--panel2);color:var(--text);border:1px solid #40516e;border-radius:10px;padding:12px;font:inherit}
+textarea{min-height:128px;resize:vertical}
+input:focus,textarea:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button,.linkbtn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #526b9a;border-radius:10px;padding:10px 14px;background:#273d69;color:#fff;text-decoration:none;font:inherit;font-weight:700;cursor:pointer;margin:5px 5px 3px 0}
+button:hover,.linkbtn:hover{filter:brightness(1.16)}
+button.secondary,.linkbtn.secondary{background:#1b293f;border-color:#43536c}
+button.good{background:#12665f;border-color:#258d83}
+button.danger{background:#48242e;border-color:#824253}
+button:disabled{opacity:.45;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ai{display:flex;flex-direction:column;gap:6px}
+.ai strong{font-size:17px}
+.ai.chatgpt{border-top:3px solid #55d6be}
+.ai.qwen{border-top:3px solid #85a5ff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.status{min-height:24px;color:#c4d6ff}
+.prompt{min-height:190px;font-size:13px}
+.turn{border:1px solid var(--line);background:#0e1728;border-radius:12px;padding:13px;margin:10px 0}
+.turn-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:700;margin-bottom:7px}
+.turn-body{white-space:pre-wrap;overflow-wrap:anywhere}
+.empty{padding:20px;text-align:center;color:var(--muted);border:1px dashed #3d4b63;border-radius:12px}
+.note{border-left:3px solid var(--accent);padding:7px 12px;color:var(--muted);background:#101b30;border-radius:0 8px 8px 0}
+footer{color:var(--muted);font-size:12px;margin-top:20px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}main{padding:22px 12px 48px}.panel{padding:15px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>AI Debate Console</h1><p class="muted">ChatGPT × Qwen · ブラウザだけで進める対談補助</p></div>
+  <span class="pill">APIキー不要 / 端末内保存</span>
+</header>
+
+<section class="panel">
+  <h2>1. 議題を決める</h2>
+  <label for="topic">議題・質問</label>
+  <textarea id="topic" placeholder="例：ローカルAIとクラウドAI、今後主流になるのはどちら？"></textarea>
+  <p class="muted">最初に回答するAIを選ぶと、質問文を作ってコピーし、そのAIのページを開きます。</p>
+  <div class="row">
+    <button class="good" id="startChatGPT">ChatGPTから開始</button>
+    <button class="good" id="startQwen">Qwenから開始</button>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>2. 現在のターン</h2>
+  <p id="currentTarget" class="status">議題を入力して、最初のAIを選んでください。</p>
+  <label for="reply">AIの回答をここに貼り付ける</label>
+  <textarea id="reply" placeholder="ChatGPTまたはQwenの回答を貼り付けます。"></textarea>
+  <div class="row">
+    <button class="good" id="recordNext" disabled>回答を記録して次のAIへ</button>
+    <button class="secondary" id="copyPrompt" disabled>現在の指示文をコピー</button>
+    <button class="secondary" id="openCurrent" disabled>現在のAIを開く</button>
+  </div>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+  <label for="prompt">AIに渡す指示文</label>
+  <textarea id="prompt" class="prompt" readonly placeholder="ここに指示文が表示されます。"></textarea>
+</section>
+
+<section class="grid">
+  <section class="panel ai chatgpt">
+    <strong>ChatGPT</strong>
+    <span class="muted">対話ページを別タブで開く</span>
+    <a class="linkbtn secondary" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPTを開く ↗</a>
+  </section>
+  <section class="panel ai qwen">
+    <strong>Qwen</strong>
+    <span class="muted">対話ページを別タブで開く</span>
+    <a class="linkbtn secondary" href="https://chat.qwen.ai/" target="_blank" rel="noopener noreferrer">Qwenを開く ↗</a>
+  </section>
+</section>
+
+<section class="panel">
+  <div class="row" style="justify-content:space-between">
+    <h2>3. 対談ログ</h2>
+    <span id="turnCount" class="muted">0 発言</span>
+  </div>
+  <div id="transcript" aria-live="polite"><div class="empty">まだ発言はありません。</div></div>
+  <div class="row">
+    <button class="secondary" id="copyTranscript">ログをコピー</button>
+    <button class="secondary" id="downloadTranscript">ログを保存</button>
+    <button class="danger" id="clearAll">対談をリセット</button>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>使い方と制限</h2>
+  <p>① 議題を入力して、最初のAIを選ぶ。 ② コピーされた指示文をAIの画面に貼り付ける。 ③ AIの回答をこのページへ貼り付けて「回答を記録して次のAIへ」。 ④ 以降は交互に対談します。</p>
+  <p class="note">このページはChatGPTやQwenの画面を直接操作しません。ブラウザの別サイト同士を安全上の制限で読み取れないため、回答の貼り付けだけは手動です。会話内容はこのブラウザのlocalStorageに保存され、サーバーには送信されません。</p>
+</section>
+<footer>AI Debate Console · 静的ページ · 外部ライブラリなし</footer>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  const STORAGE_KEY = "ai-debate-console-v1";
+  const URLS = {chatgpt:"https://chatgpt.com/", qwen:"https://chat.qwen.ai/"};
+  const LABELS = {chatgpt:"ChatGPT", qwen:"Qwen"};
+  const $ = (id) => document.getElementById(id);
+  let state = {topic:"", turns:[], current:null, prompt:""};
+
+  function save(){
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch(e) { setStatus("このブラウザでは保存できませんでした。ログの保存機能を使ってください。"); }
+  }
+  function load(){
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        const parsed = JSON.parse(raw);
+        if(parsed && Array.isArray(parsed.turns)) state = {
+          topic: typeof parsed.topic === "string" ? parsed.topic : "",
+          turns: parsed.turns.filter(t => t && (t.speaker === "chatgpt" || t.speaker === "qwen") && typeof t.text === "string"),
+          current: parsed.current === "chatgpt" || parsed.current === "qwen" ? parsed.current : null,
+          prompt: typeof parsed.prompt === "string" ? parsed.prompt : ""
+        };
+      }
+    } catch(e) { state = {topic:"",turns:[],current:null,prompt:""}; }
+    $("topic").value = state.topic;
+    $("prompt").value = state.prompt;
+    render();
+  }
+  function setStatus(message){ $("status").textContent = message; }
+  function buildPrompt(target){
+    const opponent = target === "chatgpt" ? "Qwen" : "ChatGPT";
+    const history = state.turns.length
+      ? state.turns.map((t,i) => "【"+(i+1)+"回目："+LABELS[t.speaker]+"】\n"+t.text).join("\n\n")
+      : "まだ相手の発言はありません。まず自分の立場を示してください。";
+    const last = state.turns.length ? state.turns[state.turns.length-1] : null;
+    const mode = last
+      ? "相手の直近の発言に正面から応答してください。相手の主張のうち妥当な点、異なる点、理由、条件や弱点を整理し、最後に相手への具体的な質問を1つ示してください。"
+      : "議題に対する最初の見解を示してください。結論、主な理由を3つ以内、反対意見への先回りした回答、今後検討すべき問いを示してください。";
+    return [
+      "あなたはAI同士の公開討論に参加する一人の話者です。あなたの名前は"+LABELS[target]+"です。",
+      "【議題】\n"+state.topic,
+      "【これまでの対談】\n"+history,
+      "【今回の指示】\n"+mode,
+      "【回答ルール】",
+      "・日本語で、読みやすく具体的に回答する。",
+      "・相手の意見を正確に扱い、人格攻撃や根拠のない断定をしない。",
+      "・事実と推測を区別し、不明な点は不明とする。必要なら確認できる根拠を示す。",
+      "・内部の非公開思考過程は書かず、結論と簡潔な理由を説明する。",
+      "・長さはおよそ500〜900字を目安にする。",
+      "・この議論の参加者として一貫した立場を保ちつつ、妥当な指摘があれば認める。",
+      "以上を踏まえて、今回の発言を書いてください。"
+    ].join("\n\n");
+  }
+  async function copyText(text){
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus("指示文をコピーしました。AIの入力欄に貼り付けてください。");
+    } catch(e) {
+      $("prompt").focus(); $("prompt").select();
+      setStatus("自動コピーできませんでした。指示文を選択したので、Ctrl+C / コピーで取得してください。");
+    }
+  }
+  function start(target){
+    const topic = $("topic").value.trim();
+    if(!topic){ setStatus("先に議題を入力してください。"); $("topic").focus(); return; }
+    if(state.turns.length && !confirm("現在の対談ログを消して、新しい議題を始めますか？")) return;
+    state = {topic,turns:[],current:target,prompt:""};
+    state.prompt = buildPrompt(target);
+    $("reply").value = "";
+    $("prompt").value = state.prompt;
+    save(); render();
+    window.open(URLS[target], "_blank", "noopener,noreferrer");
+    copyText(state.prompt);
+  }
+  function recordAndNext(){
+    if(!state.current){setStatus("先に最初のAIを選んでください。");return;}
+    const text = $("reply").value.trim();
+    if(!text){setStatus("AIの回答を貼り付けてください。");$("reply").focus();return;}
+    state.turns.push({speaker:state.current,text,createdAt:new Date().toISOString()});
+    state.current = state.current === "chatgpt" ? "qwen" : "chatgpt";
+    state.prompt = buildPrompt(state.current);
+    $("reply").value = "";
+    $("prompt").value = state.prompt;
+    save(); render();
+    window.open(URLS[state.current], "_blank", "noopener,noreferrer");
+    copyText(state.prompt);
+  }
+  function render(){
+    $("currentTarget").textContent = state.current
+      ? "次に回答するAI："+LABELS[state.current]+"（指示文を貼り付けてください）"
+      : "議題を入力して、最初のAIを選んでください。";
+    $("prompt").value = state.prompt;
+    $("recordNext").disabled = !state.current;
+    $("copyPrompt").disabled = !state.prompt;
+    $("openCurrent").disabled = !state.current;
+    $("turnCount").textContent = state.turns.length+" 発言";
+    const root = $("transcript"); root.replaceChildren();
+    if(!state.turns.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="まだ発言はありません。";root.append(empty);return;}
+    state.turns.forEach((t,i)=>{
+      const card=document.createElement("article");card.className="turn";
+      const head=document.createElement("div");head.className="turn-head";
+      const name=document.createElement("span");name.textContent=(i+1)+". "+LABELS[t.speaker];
+      const date=document.createElement("small");date.textContent=t.createdAt ? new Date(t.createdAt).toLocaleString() : "";
+      const body=document.createElement("div");body.className="turn-body";body.textContent=t.text;
+      head.append(name,date);card.append(head,body);root.append(card);
+    });
+  }
+  function transcriptText(){
+    return "# AI Debate\n\n議題："+state.topic+"\n\n"+state.turns.map((t,i)=>"## "+(i+1)+". "+LABELS[t.speaker]+"\n\n"+t.text).join("\n\n");
+  }
+  $("topic").addEventListener("input",()=>{if(!state.turns.length){state.topic=$("topic").value;save();}});
+  $("startChatGPT").addEventListener("click",()=>start("chatgpt"));
+  $("startQwen").addEventListener("click",()=>start("qwen"));
+  $("recordNext").addEventListener("click",recordAndNext);
+  $("copyPrompt").addEventListener("click",()=>copyText(state.prompt));
+  $("openCurrent").addEventListener("click",()=>{if(state.current)window.open(URLS[state.current],"_blank","noopener,noreferrer");});
+  $("copyTranscript").addEventListener("click",()=>copyText(transcriptText()));
+  $("downloadTranscript").addEventListener("click",()=>{
+    const blob=new Blob([transcriptText()],{type:"text/markdown;charset=utf-8"});
+    const url=URL.createObjectURL(blob);const a=document.createElement("a");
+    a.href=url;a.download="ai-debate.md";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
+    setStatus("対談ログをMarkdownで保存しました。");
+  });
+  $("clearAll").addEventListener("click",()=>{
+    if(!confirm("議題・発言・保存データをすべて消しますか？"))return;
+    state={topic:"",turns:[],current:null,prompt:""};
+    $("topic").value="";$("reply").value="";$("prompt").value="";
+    try{localStorage.removeItem(STORAGE_KEY);}catch(e){}
+    render();setStatus("対談をリセットしました。");
+  });
+  $("reply").addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter")recordAndNext();});
+  load();
+})();
+</script>
+</body>
+</html>
